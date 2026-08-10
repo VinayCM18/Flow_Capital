@@ -74,6 +74,8 @@ In the Vercel project deployment screen, open **Environment Variables** and add:
 | `NEXT_PUBLIC_API_URL` | `https://your-app.vercel.app/api` | API Base Endpoint |
 | `RAZORPAY_KEY_ID` | `rzp_test_...` | Razorpay Key ID |
 | `RAZORPAY_KEY_SECRET` | `MCIk...` | Razorpay Secret |
+| `EMAIL_USER` | `your-email@gmail.com` | Sender email address for SMTP OTP dispatch |
+| `EMAIL_PASS` | `abcd efgh ijkl mnop` | Gmail App Password or SMTP Auth Pass |
 
 ### Step 4 — Click Deploy
 1. Click **Deploy**. Vercel will build the Next.js application using Turbopack.

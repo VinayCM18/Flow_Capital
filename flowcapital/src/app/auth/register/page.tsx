@@ -203,11 +203,6 @@ function RegisterContent() {
                   required
                 />
               </div>
-
-              {/* Dev mode helper */}
-              <div className="p-3 bg-slate-900/60 border border-slate-800 rounded-xl text-[11px] text-slate-400 text-center leading-relaxed font-mono">
-                💡 <span className="text-slate-300">Local Dev tip:</span> Check backend console logs to copy mocked OTP if SMTP config is missing.
-              </div>
             </CardContent>
             <CardFooter className="flex flex-col gap-4 text-center border-t border-border/40 pt-6">
               <Button 
