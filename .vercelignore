@@ -1,0 +1,6 @@
+# Ignore backend & python microservice so Vercel builds ONLY Next.js frontend
+flowcapital-backend/
+uploads/
+_agents/
+*.py
+*.zip

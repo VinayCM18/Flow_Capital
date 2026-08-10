@@ -1,5 +1,6 @@
 {
   "version": 2,
+  "framework": "nextjs",
   "buildCommand": "cd flowcapital && npm run build",
   "outputDirectory": "flowcapital/.next",
   "installCommand": "cd flowcapital && npm install"
