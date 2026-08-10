@@ -214,7 +214,7 @@ export default function InvestorAnalyticsPage() {
                    <Tooltip 
                      contentStyle={{ backgroundColor: "hsl(var(--background))", borderColor: "hsl(var(--border))", borderRadius: "8px" }}
                      itemStyle={{ color: "hsl(var(--foreground))", fontWeight: "bold" }}
-                     formatter={(value: number) => [`₹${value.toLocaleString()}`, "Capital"]}
+                     formatter={(value: any) => [`₹${Number(value).toLocaleString()}`, "Capital"]}
                    />
                    <Area type="monotone" dataKey="value" stroke="#14b8a6" strokeWidth={3} fillOpacity={1} fill="url(#colorTeal)" />
                  </AreaChart>

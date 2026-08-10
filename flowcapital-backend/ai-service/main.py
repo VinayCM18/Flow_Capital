@@ -4,6 +4,10 @@ import random
 
 app = FastAPI(title="FlowCapital AI Risk Scoring Service")
 
+@app.get("/")
+async def root():
+    return {"status": "ok", "message": "FlowCapital AI Risk Scoring Service is running. Visit /docs for API documentation."}
+
 class RiskAnalysisRequest(BaseModel):
     buyer_name: str
     invoice_amount: float

@@ -124,11 +124,8 @@ export const uploadAndCreateInvoice = async (req: AuthRequest, res: Response) =>
     let finalStatus = 'PENDING_VERIFICATION';
     if (riskAnalysis.score < 50) {
       finalStatus = 'REJECTED'; 
-      // Important: Supabase schema InvoiceStatus may not have 'REJECTED' or 'REJECTED_RISK'
-      // Wait, is REJECTED in the enum?
-      // Let's check prisma enum: PENDING_VERIFICATION, ACCEPTED, TOKENIZED, FUNDED, SETTLED
-      // If we don't have REJECTED in status, we can't save it as such without migrating DB.
-      // So we will abort saving and return a 400 error outright!
+      // Important: InvoiceStatus enum requires minimum score threshold.
+      // We return a 400 error outright if risk score is below 50.
       return res.status(400).json({ 
         error: `Invoice Rejected. Your GST Risk Score is too low (${riskAnalysis.score}/100). Minimum required is 50.`,
         riskScore: riskAnalysis.score,

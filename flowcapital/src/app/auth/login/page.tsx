@@ -31,7 +31,7 @@ export default function Login() {
          localStorage.setItem("flowcapital_token", data.token);
          localStorage.setItem("flowcapital_user", JSON.stringify({ role: data.user.role, id: data.user.id }));
          const roleRoutes: Record<string, string> = {
-           ADMIN: '/dashboard/admin',
+           ADMIN: '/admin',
            INVESTOR: '/dashboard/investor',
            ENTERPRISE: '/dashboard/enterprise',
            SME: '/dashboard/sme',

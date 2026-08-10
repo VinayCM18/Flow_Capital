@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Network, Building2, UploadCloud, Globe2, Activity, Zap, ChevronRight, BarChart3, Database, Trash2, CheckCircle, XCircle, Loader2, Wifi, Download } from "lucide-react";
+import { Network, Building2, UploadCloud, Globe2, Activity, Zap, ChevronRight, BarChart3, Database, Trash2, CheckCircle, XCircle, Loader2, Wifi, Download, CreditCard, Landmark, X, CheckCircle2, IndianRupee, ArrowRight, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { getSocket } from "@/lib/socket";
 
@@ -35,6 +35,23 @@ export default function EnterpriseDashboard() {
   const [actionLoading, setActionLoading] = useState<Record<string, 'tokenize' | null>>({});
   const [toast, setToast] = useState<{ msg: string; type: "success" | "error" } | null>(null);
   const [connected, setConnected] = useState(false);
+
+  // ── Settlement Modal State ─────────────────────────────────────────────────
+  const [settleInvoice, setSettleInvoice] = useState<any | null>(null);
+  const [settleMethod, setSettleMethod] = useState<'wallet' | 'razorpay'>('razorpay');
+  const [settling, setSettling] = useState(false);
+  const [settleSuccess, setSettleSuccess] = useState(false);
+
+  // ── Razorpay CDN Loader ────────────────────────────────────────────────────
+  const loadRazorpay = () =>
+    new Promise<boolean>((resolve) => {
+      if ((window as any).Razorpay) return resolve(true);
+      const s = document.createElement("script");
+      s.src = "https://checkout.razorpay.com/v1/checkout.js";
+      s.onload = () => resolve(true);
+      s.onerror = () => resolve(false);
+      document.body.appendChild(s);
+    });
 
   const showToast = (msg: string, type: "success" | "error" = "success") => {
     setToast({ msg, type });
@@ -86,12 +103,19 @@ export default function EnterpriseDashboard() {
       setInvoices(prev => prev.filter(i => i.id !== id));
     });
 
+    // Invoice settled (by corporate buyer) → update status to SETTLED in real-time
+    socket.on("invoice_settled", ({ invoiceId }: { invoiceId: string }) => {
+      setInvoices(prev => prev.map(i => i.id === invoiceId ? { ...i, status: 'SETTLED' } : i));
+      showToast("✅ Invoice settled! Investor ROI disbursed.", "success");
+    });
+
     return () => {
       socket.off("connect");
       socket.off("disconnect");
       socket.off("invoice_created");
       socket.off("invoice_accepted");
       socket.off("invoice_deleted");
+      socket.off("invoice_settled");
     };
   }, [fetchData]);
 
@@ -132,6 +156,72 @@ export default function EnterpriseDashboard() {
         showToast("Invoice deleted", "success");
       }
     } catch { showToast("Delete failed", "error"); }
+  };
+
+  // ── Settlement Handler ──────────────────────────────────────────────────
+  const handleSettle = async () => {
+    if (!settleInvoice) return;
+    setSettling(true);
+    try {
+      const token = localStorage.getItem("flowcapital_token");
+
+      if (settleMethod === 'razorpay') {
+        const loaded = await loadRazorpay();
+        if (!loaded) { showToast("Razorpay gateway failed to load.", "error"); setSettling(false); return; }
+
+        // Create secure Razorpay order on backend
+        const orderRes = await fetch("/api/payment/create-razorpay-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ amount: settleInvoice.amount }),
+        });
+        const order = await orderRes.json();
+        if (!orderRes.ok) throw new Error(order.error || "Could not create Razorpay order");
+
+        const options = {
+          key: "rzp_test_SdwRb176sqLQ69",
+          amount: order.amount,
+          currency: order.currency,
+          name: "FlowCapital Invoice Settlement",
+          description: `Settling invoice for ${settleInvoice.buyer} — ₹${settleInvoice.amount.toLocaleString()}`,
+          order_id: order.id,
+          handler: async () => {
+            // Payment captured — now settle on ledger
+            const res = await fetch("/api/payment/settle", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+              body: JSON.stringify({ invoiceId: settleInvoice.id }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Settlement failed");
+            setSettleSuccess(true);
+            setInvoices(prev => prev.map(i => i.id === settleInvoice.id ? { ...i, status: 'SETTLED' } : i));
+            setSettling(false);
+          },
+          theme: { color: "#6366f1" },
+          modal: { ondismiss: () => setSettling(false) },
+        };
+        const rzp = new (window as any).Razorpay(options);
+        rzp.on("payment.failed", () => { showToast("Payment failed or cancelled.", "error"); setSettling(false); });
+        rzp.open();
+        return;
+      }
+
+      // Corporate Wallet settlement
+      const res = await fetch("/api/payment/settle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ invoiceId: settleInvoice.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Settlement failed");
+      setSettleSuccess(true);
+      setInvoices(prev => prev.map(i => i.id === settleInvoice.id ? { ...i, status: 'SETTLED' } : i));
+    } catch (err: any) {
+      showToast(err.message || "Settlement failed", "error");
+    } finally {
+      setSettling(false);
+    }
   };
 
   const handleDownloadReport = async () => {
@@ -338,10 +428,21 @@ export default function EnterpriseDashboard() {
                                   Tokenize
                                 </Button>
                               </div>
+                            ) : inv.status === 'FUNDED' ? (
+                              <div className="flex items-center justify-center">
+                                <Button
+                                  size="sm"
+                                  onClick={() => { setSettleInvoice(inv); setSettleSuccess(false); setSettleMethod('razorpay'); }}
+                                  className="h-7 text-xs bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white gap-1.5 shadow-md shadow-indigo-500/30"
+                                >
+                                  <IndianRupee className="w-3 h-3" />
+                                  Settle Now
+                                </Button>
+                              </div>
                             ) : (
                               <div className="flex justify-center">
                                 <span className="text-xs text-muted-foreground italic truncate max-w-[120px]">
-                                  {inv.status === "PENDING_VERIFICATION" ? "⏳ Awaiting Admin" : inv.status === "TOKENIZED" ? "🪙 Tokenized" : inv.status === "FUNDED" ? "💰 Funded" : "—"}
+                                  {inv.status === "PENDING_VERIFICATION" ? "⏳ Awaiting Admin" : inv.status === "TOKENIZED" ? "🪙 Tokenized" : inv.status === "SETTLED" ? "✅ Settled" : "—"}
                                 </span>
                               </div>
                             )}
@@ -434,6 +535,158 @@ export default function EnterpriseDashboard() {
         </div>
 
       </motion.div>
+
+      {/* ── SETTLEMENT MODAL ──────────────────────────────────────────────── */}
+      <AnimatePresence>
+        {settleInvoice && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 24, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              className="w-full max-w-md"
+            >
+              <div className="relative bg-slate-900/95 border border-indigo-500/30 rounded-2xl shadow-2xl shadow-indigo-500/20 overflow-hidden backdrop-blur-xl">
+                {/* Ambient glow */}
+                <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 blur-[80px] rounded-full pointer-events-none" />
+                <div className="absolute bottom-0 left-0 w-48 h-48 bg-purple-500/10 blur-[60px] rounded-full pointer-events-none" />
+
+                {!settleSuccess ? (
+                  <div className="relative z-10">
+                    {/* Header */}
+                    <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-slate-800">
+                      <div>
+                        <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center">
+                            <IndianRupee className="w-4 h-4 text-white" />
+                          </div>
+                          Settle Invoice
+                        </h2>
+                        <p className="text-sm text-slate-400 mt-0.5">{settleInvoice.buyer}</p>
+                      </div>
+                      <button
+                        onClick={() => setSettleInvoice(null)}
+                        className="text-slate-500 hover:text-white transition-colors"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
+
+                    {/* Invoice Breakdown */}
+                    <div className="px-6 py-5 space-y-4">
+                      <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
+                        <p className="text-xs font-bold text-indigo-400 uppercase tracking-wider">Settlement Breakdown</p>
+                        <div className="space-y-2">
+                          <div className="flex justify-between text-sm">
+                            <span className="text-slate-400">Invoice Principal</span>
+                            <span className="text-white font-mono font-semibold">₹{settleInvoice.amount.toLocaleString()}</span>
+                          </div>
+                          <div className="flex justify-between text-sm">
+                            <span className="text-slate-400">Investor Yield (10% ROI)</span>
+                            <span className="text-emerald-400 font-mono font-semibold">₹{(settleInvoice.amount * 0.10).toLocaleString()}</span>
+                          </div>
+                          <div className="border-t border-slate-800 pt-2 flex justify-between">
+                            <span className="text-slate-300 font-semibold">Total Settlement</span>
+                            <span className="text-indigo-400 font-mono font-bold text-base">₹{(settleInvoice.amount * 1.10).toLocaleString()}</span>
+                          </div>
+                        </div>
+                        <p className="text-[10px] text-slate-500 border-t border-slate-800 pt-2">
+                          On settlement, investor capital + 10% ROI is distributed to all token holders instantly.
+                        </p>
+                      </div>
+
+                      {/* Payment Method */}
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium text-slate-300">Settlement Method</label>
+                        <div className="grid grid-cols-2 gap-3">
+                          {[
+                            { key: 'razorpay', label: 'Razorpay', sublabel: 'UPI / Card / Netbanking', icon: <CreditCard className="w-4 h-4" /> },
+                            { key: 'wallet', label: 'Corp. Wallet', sublabel: 'Instant deduction', icon: <Landmark className="w-4 h-4" /> },
+                          ].map(({ key, label, sublabel, icon }) => (
+                            <button
+                              key={key}
+                              onClick={() => setSettleMethod(key as any)}
+                              className={`flex flex-col items-center gap-1 p-3 rounded-xl border text-xs font-medium transition-all ${
+                                settleMethod === key
+                                  ? 'bg-indigo-500/15 border-indigo-500/60 text-indigo-300'
+                                  : 'bg-slate-950/50 border-slate-800 hover:bg-slate-800/50 text-slate-400'
+                              }`}
+                            >
+                              {icon}
+                              <span className="font-bold">{label}</span>
+                              <span className="text-[10px] opacity-70">{sublabel}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Security badge */}
+                      <div className="flex items-center gap-2 p-3 rounded-lg bg-emerald-500/5 border border-emerald-500/20 text-xs text-emerald-400">
+                        <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                        <span>256-bit TLS encrypted · Razorpay PCI-DSS Level 1 certified</span>
+                      </div>
+
+                      {/* Actions */}
+                      <div className="grid grid-cols-2 gap-3">
+                        <Button
+                          variant="outline"
+                          onClick={() => setSettleInvoice(null)}
+                          className="border-slate-700 text-slate-400 hover:text-white"
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          onClick={handleSettle}
+                          disabled={settling}
+                          className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold shadow-lg shadow-indigo-500/25 border-none"
+                        >
+                          {settling ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <>
+                              {settleMethod === 'razorpay' ? 'Pay via Razorpay' : 'Settle via Wallet'}
+                              <ArrowRight className="w-4 h-4 ml-1" />
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  /* Success State */
+                  <div className="relative z-10 flex flex-col items-center justify-center py-12 px-6 text-center space-y-4">
+                    <motion.div
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+                      className="w-20 h-20 rounded-full bg-gradient-to-br from-emerald-500/20 to-indigo-500/20 border border-emerald-500/30 flex items-center justify-center"
+                    >
+                      <CheckCircle2 className="w-10 h-10 text-emerald-400" />
+                    </motion.div>
+                    <div>
+                      <h3 className="text-xl font-black text-white">Invoice Settled!</h3>
+                      <p className="text-sm text-slate-400 mt-2 max-w-xs">
+                        ₹{(settleInvoice.amount * 1.10).toLocaleString()} has been disbursed. All investors received their principal + 10% ROI in real-time.
+                      </p>
+                    </div>
+                    <Button
+                      onClick={() => setSettleInvoice(null)}
+                      className="bg-indigo-600 hover:bg-indigo-500 text-white px-8"
+                    >
+                      Back to Dashboard
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

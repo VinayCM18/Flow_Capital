@@ -1,9 +1,11 @@
+"use client";
+
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Copy, ExternalLink, Activity, Network, ShieldCheck, Database } from "lucide-react";
+import { Copy, ExternalLink, Activity, Network, ShieldCheck, Database, Blocks, Zap } from "lucide-react";
 
 export default function TransparencyPage() {
   const contractStatus = [
@@ -13,8 +15,52 @@ export default function TransparencyPage() {
     { name: "AI Oracle Feeds", address: "0x0B2A...E47D", status: "Active", network: "Chainlink", audited: true },
   ];
 
-  const transactions: any[] = [];
-  const timelineEvents: any[] = [];
+  const timelineEvents = [
+    {
+      time: "Just now",
+      title: "Invoice Tokenized",
+      desc: "Invoice #INV-2026-9812 tokenized as ERC-1155 NFT on Base Network.",
+      icon: Blocks,
+      bg: "bg-blue-500/10",
+      color: "text-blue-500"
+    },
+    {
+      time: "5 mins ago",
+      title: "Auto-Settlement Completed",
+      desc: "Autonomously settled repayment for invoice #INV-2026-8911.",
+      icon: ShieldCheck,
+      bg: "bg-emerald-500/10",
+      color: "text-emerald-500"
+    },
+    {
+      time: "22 mins ago",
+      title: "Liquidity Pool Optimised",
+      desc: "AI scoring model optimized stable pool yield parameters.",
+      icon: Activity,
+      bg: "bg-purple-500/10",
+      color: "text-purple-500"
+    },
+    {
+      time: "1 hour ago",
+      title: "New SME Whitelisted",
+      desc: "GST verification successfully cleared for Alpha Logistics.",
+      icon: Network,
+      bg: "bg-amber-500/10",
+      color: "text-amber-500"
+    }
+  ];
+
+  const transactions = [
+    { hash: "0x4b7c89...9a12", type: "Mint Invoice NFT", amount: "₹14,50,000", time: "2 mins ago", status: "Confirmed" },
+    { hash: "0x9e12bf...f8d3", type: "Liquidity Deposit", amount: "₹50,00,000", time: "15 mins ago", status: "Confirmed" },
+    { hash: "0x3a921d...e491", type: "Auto-Repayment", amount: "₹8,25,000", time: "45 mins ago", status: "Confirmed" },
+    { hash: "0x7f12e8...b982", type: "Fractionalize Asset", amount: "₹12,00,000", time: "2 hours ago", status: "Confirmed" }
+  ];
+
+  const handleCopy = (address: string) => {
+    navigator.clipboard.writeText(address);
+    alert("Address copied to clipboard!");
+  };
 
   return (
     <div className="min-h-screen bg-background relative selection:bg-blue-500/30">
@@ -28,7 +74,7 @@ export default function TransparencyPage() {
       <main className="pt-32 pb-24 container mx-auto px-4 relative z-10 max-w-7xl">
         <div className="text-center mb-16 space-y-4">
           <Badge variant="outline" className="px-3 py-1 bg-background/50 backdrop-blur border-blue-500/30 text-blue-500">Public Explorer</Badge>
-          <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight">On-Chain <span className="text-gradient">Transparency</span></h1>
+          <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight">On-Chain <span className="bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-teal-500">Transparency</span></h1>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
             Verify every transaction, smart contract state, and settlement event in real-time. FlowCapital is built on trustless infrastructure.
           </p>
@@ -43,18 +89,21 @@ export default function TransparencyPage() {
             </CardHeader>
             <CardContent>
               <div className="relative border-l border-border/60 ml-4 mt-2 space-y-8 pb-4">
-                {timelineEvents.map((event, i) => (
-                  <div key={i} className="relative pl-8">
-                    <div className={`absolute -left-4 w-8 h-8 rounded-full ${event.bg} ${event.color} flex items-center justify-center border-4 border-background`}>
-                      <event.icon className="w-3 h-3" />
+                {timelineEvents.map((event, i) => {
+                  const IconComponent = event.icon;
+                  return (
+                    <div key={i} className="relative pl-8">
+                      <div className={`absolute -left-4 w-8 h-8 rounded-full ${event.bg} ${event.color} flex items-center justify-center border-4 border-background`}>
+                        <IconComponent className="w-3 h-3" />
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs text-muted-foreground">{event.time}</p>
+                        <h4 className="text-sm font-semibold">{event.title}</h4>
+                        <p className="text-xs text-muted-foreground leading-relaxed">{event.desc}</p>
+                      </div>
                     </div>
-                    <div className="space-y-1">
-                      <p className="text-xs text-muted-foreground">{event.time}</p>
-                      <h4 className="text-sm font-semibold">{event.title}</h4>
-                      <p className="text-xs text-muted-foreground leading-relaxed">{event.desc}</p>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </CardContent>
           </Card>
@@ -81,10 +130,13 @@ export default function TransparencyPage() {
                       {contractStatus.map((c, i) => (
                         <TableRow key={i} className="border-border/20">
                           <TableCell className="font-medium flex items-center gap-2">
-                            {c.name} {c.audited && <ShieldCheck className="w-3 h-3 text-emerald-500" />}
+                            {c.name} {c.audited && <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />}
                           </TableCell>
                           <TableCell>
-                            <span className="font-mono text-xs flex items-center gap-2 text-muted-foreground hover:text-foreground cursor-pointer transition-colors">
+                            <span 
+                              onClick={() => handleCopy(c.address)}
+                              className="font-mono text-xs flex items-center gap-2 text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                            >
                               {c.address} <Copy className="w-3 h-3" />
                             </span>
                           </TableCell>
@@ -137,8 +189,8 @@ export default function TransparencyPage() {
                           <TableCell>
                             <span className="font-mono text-xs text-blue-500 hover:underline cursor-pointer">{tx.hash}</span>
                           </TableCell>
-                          <TableCell className="font-medium text-sm">{tx.type}</TableCell>
-                          <TableCell className="font-mono text-sm">{tx.amount}</TableCell>
+                          <TableCell className="font-medium text-sm text-foreground">{tx.type}</TableCell>
+                          <TableCell className="font-mono text-sm text-foreground">{tx.amount}</TableCell>
                           <TableCell className="text-muted-foreground text-xs">{tx.time}</TableCell>
                           <TableCell className="text-right">
                             <Badge variant="outline" className="border-emerald-500/30 text-emerald-600 bg-emerald-500/10">

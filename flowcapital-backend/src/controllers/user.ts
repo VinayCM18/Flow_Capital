@@ -157,3 +157,46 @@ export const inviteCorporate = async (req: AuthRequest, res: Response) => {
     res.status(500).json({ error: 'Internal server error' });
   }
 };
+
+// DELETE /api/user/account — user self-service account deletion from Supabase
+export const deleteAccount = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user!.userId;
+
+    // Find user's invoices first
+    const { data: userInvoices } = await supabase.from('Invoice').select('id').eq('supplierId', userId);
+    const invoiceIds = (userInvoices || []).map((inv: any) => inv.id);
+
+    // 1. Delete transactions linked to user or user's invoices
+    await supabase.from('Transaction').delete().eq('userId', userId);
+    if (invoiceIds.length > 0) {
+      await supabase.from('Transaction').delete().in('invoiceId', invoiceIds);
+    }
+
+    // 2. Delete investments linked to user or user's invoices
+    await supabase.from('Investment').delete().eq('investorId', userId);
+    if (invoiceIds.length > 0) {
+      await supabase.from('Investment').delete().in('invoiceId', invoiceIds);
+      await supabase.from('RiskScore').delete().in('invoiceId', invoiceIds);
+      await supabase.from('BlockchainRecord').delete().in('invoiceId', invoiceIds);
+    }
+
+    // 3. Delete invoices
+    await supabase.from('Invoice').delete().eq('supplierId', userId);
+
+    // 4. Delete user's wallet, KYC, invites
+    await supabase.from('Wallet').delete().eq('userId', userId);
+    await supabase.from('KYCDocument').delete().eq('userId', userId);
+    await supabase.from('CorporateInvite').delete().eq('invitedBy', userId);
+
+    // 5. Finally delete the user row from User table
+    const { error } = await supabase.from('User').delete().eq('id', userId);
+    if (error) return res.status(500).json({ error: 'Failed to delete user account' });
+
+    res.status(200).json({ message: 'Account deleted successfully from Supabase' });
+  } catch (error) {
+    console.error('Delete account error:', error);
+    res.status(500).json({ error: 'Internal server error deleting account' });
+  }
+};
+

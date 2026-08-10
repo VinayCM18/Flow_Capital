@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Next.js & TypeScript Builds
+.next/
+*/.next/
+dist/
+*/dist/
+*.tsbuildinfo
+*/tsconfig.tsbuildinfo
+
+# Environment variables
+.env.local
+.env.*.local
+
+# Temp & ZIP files
+*.zip
+*.log
+.DS_Store

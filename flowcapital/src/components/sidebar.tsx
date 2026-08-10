@@ -21,7 +21,6 @@ export function Sidebar() {
 
   const isInvestor = pathname?.includes("investor") || role === "INVESTOR";
   const isEnterprise = pathname?.includes("enterprise") || role === "ENTERPRISE";
-  const isAdmin = pathname?.includes("admin") || role === "ADMIN";
   
   const smeLinks = [
     { name: "Dashboard", href: "/dashboard/sme", icon: LayoutDashboard },
@@ -41,13 +40,7 @@ export function Sidebar() {
     { name: "Analytics", href: "/dashboard/enterprise/analytics", icon: PieChart },
   ];
 
-  const adminLinks = [
-    { name: "Admin Console", href: "/dashboard/admin", icon: ShieldAlert },
-    { name: "Invoice Queue", href: "/dashboard/admin/invoices", icon: BadgeCheck },
-    { name: "Payment Proofs", href: "/dashboard/admin/payments", icon: CreditCard },
-  ];
-
-  const links = isAdmin ? adminLinks : isEnterprise ? enterpriseLinks : isInvestor ? investorLinks : smeLinks;
+  const links = isEnterprise ? enterpriseLinks : isInvestor ? investorLinks : smeLinks;
 
   return (
     <aside className="w-64 border-r border-border/40 bg-background/95 backdrop-blur h-screen sticky top-0 flex flex-col z-40 hidden md:flex">
@@ -62,7 +55,7 @@ export function Sidebar() {
       
       <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
         <div className="mb-4 px-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-        {isAdmin ? "Admin Mode" : isEnterprise ? "Enterprise Mode" : isInvestor ? "Investor Mode" : "SME Mode"}
+        {isEnterprise ? "Enterprise Mode" : isInvestor ? "Investor Mode" : "SME Mode"}
         </div>
         {links.map((link) => {
           const Icon = link.icon;

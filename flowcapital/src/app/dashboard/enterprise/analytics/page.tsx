@@ -106,7 +106,7 @@ export default function EnterpriseAnalyticsDashboard() {
                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border)/0.3)" />
                         <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} dy={10} />
                         <YAxis axisLine={false} tickLine={false} tickFormatter={(val) => `₹${(val/1000)}k`} tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} />
-                        <Tooltip contentStyle={{ backgroundColor: "hsl(var(--background))", borderRadius: "8px", borderColor: "hsl(var(--border))" }} formatter={(value: number) => `₹${value.toLocaleString()}`} />
+                        <Tooltip contentStyle={{ backgroundColor: "hsl(var(--background))", borderRadius: "8px", borderColor: "hsl(var(--border))" }} formatter={(value: any) => `₹${Number(value).toLocaleString()}`} />
                         <Area type="monotone" dataKey="actual" stroke="#14b8a6" strokeWidth={3} fillOpacity={1} fill="url(#colorActual)" />
                         <Area type="monotone" dataKey="projected" stroke="#8b5cf6" strokeWidth={3} strokeDasharray="5 5" fillOpacity={1} fill="url(#colorProjected)" />
                       </AreaChart>
@@ -138,7 +138,7 @@ export default function EnterpriseAnalyticsDashboard() {
                             ))}
                           </Pie>
                           <Tooltip contentStyle={{ backgroundColor: "hsl(var(--background))", borderColor: "hsl(var(--border))", borderRadius: "8px" }}
-                                   formatter={(value: number) => `₹${value.toLocaleString()}`} />
+                                   formatter={(value: any) => `₹${Number(value).toLocaleString()}`} />
                         </PieChart>
                       </ResponsiveContainer>
                     )}

@@ -5,7 +5,7 @@ import swaggerUi from 'swagger-ui-express';
 
 dotenv.config();
 
-import serverless from 'serverless-http';
+// import serverless from 'serverless-http';
 
 const app = express();
 /* WebSockets disabled for serverless Netlify compatibility
@@ -36,6 +36,8 @@ import kycRoutes from './routes/kyc';
 import defiRoutes from './routes/defi';
 import userRoutes from './routes/user';
 import reportRoutes from './routes/reports';
+import adminRoutes from './routes/admin';
+import { sendMail } from './utils/mail';
 
 // Basic health check endpoint
 app.get('/', (req: Request, res: Response) => {
@@ -51,7 +53,9 @@ app.get('/', (req: Request, res: Response) => {
       '/api/analytics',
       '/api/erp',
       '/api/kyc',
-      '/api/defi'
+      '/api/defi',
+      '/api/admin',
+      '/api/contact'
     ]
   });
 });
@@ -71,6 +75,65 @@ app.use('/api/kyc', kycRoutes);
 app.use('/api/defi', defiRoutes);
 app.use('/api/user', userRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/admin', adminRoutes);
+
+app.post('/api/contact', async (req: Request, res: Response) => {
+  try {
+    const { firstName, lastName, email, role, message } = req.body;
+    if (!firstName || !email || !message) {
+      return res.status(400).json({ error: 'First name, email, and message are required' });
+    }
+
+    const emailHtml = `
+      <div style="font-family: sans-serif; max-w: 600px; margin: 0 auto; padding: 25px; border: 1px solid #e2e8f0; border-radius: 16px; background: #ffffff;">
+        <h2 style="color: #0284c7; margin-bottom: 16px;">New Contact Inquiry Received</h2>
+        <p style="color: #334155; font-size: 15px; line-height: 1.6;">A visitor has submitted an inquiry on FlowCapital:</p>
+        <div style="padding: 15px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 14px; margin-bottom: 20px;">
+          <table style="width: 100%;">
+            <tr>
+              <td style="font-weight: bold; width: 120px; padding: 5px 0;">Name:</td>
+              <td>${firstName} ${lastName || ''}</td>
+            </tr>
+            <tr>
+              <td style="font-weight: bold; padding: 5px 0;">Email:</td>
+              <td>${email}</td>
+            </tr>
+            <tr>
+              <td style="font-weight: bold; padding: 5px 0;">Role/Identity:</td>
+              <td>${role}</td>
+            </tr>
+          </table>
+        </div>
+        <h4 style="margin-bottom: 8px;">Message Content:</h4>
+        <div style="padding: 15px; background: #fafafa; border-radius: 8px; font-style: italic; white-space: pre-wrap; font-size: 14px; color: #475569;">
+          ${message}
+        </div>
+      </div>
+    `;
+
+    // Send notification mail to support
+    await sendMail('support@flowcapital.finance', `New Inquiry from ${firstName} (${role})`, emailHtml);
+
+    // Send confirmation copy to user
+    const autoReplyHtml = `
+      <div style="font-family: sans-serif; max-w: 500px; margin: 0 auto; padding: 25px; border: 1px solid #e2e8f0; border-radius: 16px; background: #ffffff;">
+        <h2 style="color: #0d9488; margin-bottom: 16px; font-weight: 800;">FlowCapital Support</h2>
+        <p style="color: #334155; font-size: 15px; line-height: 1.6;">Hello ${firstName},</p>
+        <p style="color: #334155; font-size: 15px; line-height: 1.6;">Thank you for contacting FlowCapital. We have successfully received your inquiry regarding <strong>${role}</strong> operations.</p>
+        <p style="color: #334155; font-size: 15px; line-height: 1.6;">One of our liquidity framework specialists will review your message and get back to you within 24 business hours.</p>
+        <div style="padding: 15px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 13px; font-style: italic; margin-top: 15px;">
+          "Your message is queued for review by the FlowCapital Support Team."
+        </div>
+      </div>
+    `;
+    await sendMail(email, `Thank you for contacting FlowCapital Support`, autoReplyHtml);
+
+    res.status(200).json({ success: true, message: 'Message sent successfully' });
+  } catch (error) {
+    console.error('Contact submission error:', error);
+    res.status(500).json({ error: 'Server error processing inquiry' });
+  }
+});
 
 /*
 io.on('connection', (socket) => {
@@ -79,10 +142,13 @@ io.on('connection', (socket) => {
 });
 */
 
+import { bootstrapAdmin } from './utils/bootstrap';
+
 if (process.env.NETLIFY || process.env.LAMBDA_TASK_ROOT) {
-  module.exports.handler = serverless(app);
+  // module.exports.handler = serverless(app);
 } else {
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     console.log(`Server is running on port ${PORT}`);
   });
 }
+

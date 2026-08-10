@@ -9,9 +9,11 @@ router.get('/investments', requireRole(['INVESTOR']), getInvestments);
 router.post('/deposit', requireRole(['INVESTOR']), depositFunds);
 router.post('/withdraw', requireRole(['INVESTOR']), withdrawFunds);
 router.get('/transactions', getTransactions);
-router.post('/settle', requireRole(['ADMIN']), settleInvoice);
+// ENTERPRISE role can settle their own funded invoices via Razorpay or wallet
+router.post('/settle', requireRole(['ADMIN', 'ENTERPRISE']), settleInvoice);
 router.get('/admin/pending-deposits', requireRole(['ADMIN']), getPendingDeposits);
 router.post('/verify-deposit', requireRole(['ADMIN']), adminVerifyDeposit);
-router.post('/create-razorpay-order', requireRole(['INVESTOR']), createRazorpayOrder);
+// Both INVESTOR (marketplace) and ENTERPRISE (invoice settlement) can create Razorpay orders
+router.post('/create-razorpay-order', requireRole(['INVESTOR', 'ENTERPRISE']), createRazorpayOrder);
 router.post('/upload-proof', requireRole(['INVESTOR']), uploadProof);
 export default router;
