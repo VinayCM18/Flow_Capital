@@ -31,37 +31,40 @@ export async function POST(req: Request) {
     globalOtpStore.set(email.toLowerCase(), { otp, expires });
 
     let emailSent = false;
+    const mailUser = process.env.EMAIL_USER || 'vinay18744@gmail.com';
+    const mailPass = process.env.EMAIL_PASS || 'qpzzrejrcjyuoryq';
 
-    // Optional Nodemailer dispatch if SMTP credentials are configured
-    if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
+    if (mailUser && mailPass) {
       try {
         const transporter = nodemailer.createTransport({
-          service: 'gmail',
+          host: 'smtp.gmail.com',
+          port: 465,
+          secure: true,
           auth: {
-            user: process.env.EMAIL_USER,
-            pass: process.env.EMAIL_PASS
+            user: mailUser,
+            pass: mailPass
           }
         });
 
         await transporter.sendMail({
-          from: `"FlowCapital Protocol" <${process.env.EMAIL_USER}>`,
+          from: `"FlowCapital Protocol" <${mailUser}>`,
           to: email,
           subject: 'Verify Your FlowCapital Account Registration',
           html: `
             <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto; padding: 25px; border: 1px solid #e2e8f0; border-radius: 16px; background: #ffffff;">
-              <h2 style="color: #0284c7; text-align: center;">FlowCapital</h2>
-              <p>Your 6-digit verification code is:</p>
-              <div style="text-align: center; margin: 20px 0; font-size: 32px; font-weight: bold; letter-spacing: 4px;">${otp}</div>
-              <p style="font-size: 12px; color: #64748b; text-align: center;">Valid for 10 minutes.</p>
+              <h2 style="color: #0284c7; text-align: center;">FlowCapital Protocol</h2>
+              <p style="color: #334155; font-size: 14px;">Thank you for starting your registration with FlowCapital.</p>
+              <p style="color: #334155; font-size: 14px;">Your 6-digit authorization verification code is:</p>
+              <div style="text-align: center; margin: 25px 0; padding: 15px; background: #f8fafc; border-radius: 12px; font-size: 34px; font-weight: bold; letter-spacing: 6px; color: #0f172a;">${otp}</div>
+              <p style="font-size: 12px; color: #64748b; text-align: center;">Valid for 10 minutes. Do not share this code with anyone.</p>
             </div>
           `
         });
         emailSent = true;
+        console.log(`[Mail] Verification email dispatched to ${email}`);
       } catch (mailErr) {
         console.warn('[Mail] SMTP dispatch warning:', mailErr);
       }
-    } else {
-      console.log(`[Dev Mode] SMTP not configured. OTP for ${email}: ${otp}`);
     }
 
     return NextResponse.json({ 
