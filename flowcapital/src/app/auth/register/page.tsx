@@ -97,7 +97,7 @@ function RegisterContent() {
       if (res.ok) {
          setOtpSent(true);
          setTimer(60);
-         setOtp("");
+         setOtp(data.debugOtp || "");
       } else {
          alert(data.error || "Failed to trigger email verification");
       }
@@ -119,7 +119,7 @@ function RegisterContent() {
       const data = await res.json();
       if (res.ok) {
         setTimer(60);
-        setOtp("");
+        setOtp(data.debugOtp || "");
         alert("A new verification code has been dispatched!");
       } else {
         alert(data.error || "Failed to resend code");
