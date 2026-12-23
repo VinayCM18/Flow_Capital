@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { supabase } from '../utils/supabase';
@@ -8,17 +9,25 @@ import { sendMail } from '../utils/mail';
 const JWT_SECRET = process.env.JWT_SECRET || 'super-secret-jwt-key';
 const otpStore = new Map<string, { otp: string; expires: number }>();
 
+const getDbErrorMessage = (err: any): string => {
+  const details = `${err?.message || ''} ${err?.details || ''}`;
+  if (details.includes('ENOTFOUND') || details.includes('fetch failed')) {
+    return 'Database service is unreachable. Verify SUPABASE_URL and ensure your Supabase project is active (not paused or deleted).';
+  }
+  return 'Database query failed. Please verify Supabase configuration.';
+};
+
 const signupSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(6),
-  role: z.enum(['SME', 'INVESTOR', 'ENTERPRISE', 'ADMIN']).default('SME'),
+  email: z.string().trim().toLowerCase().email(),
+  password: z.string().min(8),
+  role: z.enum(['SME', 'INVESTOR', 'ENTERPRISE']).default('SME'),
   name: z.string().optional(),
   companyName: z.string().optional(),
-  otp: z.string().length(6),
+  otp: z.string().trim().length(6),
 });
 
 const loginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().toLowerCase().email(),
   password: z.string()
 });
 
@@ -46,11 +55,16 @@ export const signup = async (req: Request, res: Response) => {
     // Clear OTP on successful validation
     otpStore.delete(email.toLowerCase());
 
-    const { data: existing } = await supabase
+    const { data: existing, error: existingError } = await supabase
       .from('User')
       .select('id')
       .eq('email', email)
-      .single();
+      .maybeSingle();
+
+    if (existingError) {
+      console.error('Signup existing user check error:', existingError);
+      return res.status(503).json({ error: getDbErrorMessage(existingError) });
+    }
 
     if (existing) {
       return res.status(400).json({ error: 'User already exists' });
@@ -79,15 +93,21 @@ export const signup = async (req: Request, res: Response) => {
 
     if (userError) {
       console.error('Signup insert error:', userError);
-      return res.status(500).json({ error: 'Failed to create account' });
+      const isConnectivityError = `${userError.message || ''} ${userError.details || ''}`.match(/ENOTFOUND|fetch failed/);
+      return res.status(isConnectivityError ? 503 : 500).json({
+        error: isConnectivityError ? getDbErrorMessage(userError) : 'Failed to create account'
+      });
     }
 
     // Create wallet for new user
-    await supabase.from('Wallet').insert({
+    const { error: walletError } = await supabase.from('Wallet').insert({
       id: crypto.randomUUID(),
       userId: newId,
       balance: role === 'INVESTOR' ? 100000.0 : 0.0,
     });
+    if (walletError) {
+      console.error('Signup wallet insert error:', walletError);
+    }
 
     // Send Welcoming Success Email
     const welcomeHtml = `
@@ -163,9 +183,14 @@ export const login = async (req: Request, res: Response) => {
       .from('User')
       .select('id, email, password, role, name, companyName, kycStatus')
       .eq('email', email)
-      .single();
+      .maybeSingle();
 
-    if (error || !user) {
+    if (error) {
+      console.error('Login database error:', error);
+      return res.status(503).json({ error: getDbErrorMessage(error) });
+    }
+
+    if (!user) {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
@@ -200,8 +225,10 @@ export const getWallet = async (req: any, res: Response) => {
 
 export const adminSignup = async (req: Request, res: Response) => {
   try {
-    console.log('[DEBUG] Received adminSignup request:', req.body);
-    const { token, email, password, name, passkey } = req.body;
+    console.log('[DEBUG] Received adminSignup request for:', req.body?.email);
+    const { token, name, passkey } = req.body;
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
     
     // Verify token using CorporateInvite workaround
     const { data: invites, error } = await supabase
@@ -209,7 +236,12 @@ export const adminSignup = async (req: Request, res: Response) => {
       .select('*')
       .like('invoiceNote', `ADMIN_INVITE:%:${token}%`);
 
-    if (error || !invites || invites.length === 0) {
+    if (error) {
+      console.error('adminSignup invite lookup error:', error);
+      return res.status(503).json({ error: getDbErrorMessage(error) });
+    }
+
+    if (!invites || invites.length === 0) {
       return res.status(400).json({ error: 'Invalid or expired invite' });
     }
 
@@ -218,7 +250,7 @@ export const adminSignup = async (req: Request, res: Response) => {
     const expirationTime = parseInt(parts[1], 10);
     const storedPasskey = parts[3]; // Retrieve unique passkey
 
-    if (invite.accepted || Date.now() > expirationTime || invite.email !== email) {
+    if (invite.accepted || Date.now() > expirationTime || invite.email.toLowerCase() !== email) {
       return res.status(400).json({ error: 'Invalid or expired invite' });
     }
 
@@ -228,7 +260,10 @@ export const adminSignup = async (req: Request, res: Response) => {
     }
 
     // Check if user exists
-    const { data: existing } = await supabase.from('User').select('id').eq('email', email).single();
+    const { data: existing, error: existingError } = await supabase.from('User').select('id').eq('email', email).maybeSingle();
+    if (existingError) {
+      return res.status(503).json({ error: getDbErrorMessage(existingError) });
+    }
     if (existing) {
       return res.status(400).json({ error: 'User already exists' });
     }
@@ -270,17 +305,22 @@ export const adminSignup = async (req: Request, res: Response) => {
 
 export const sendOtp = async (req: Request, res: Response) => {
   try {
-    const { email } = req.body;
-    if (!email) {
-      return res.status(400).json({ error: 'Email address is required' });
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ error: 'A valid email address is required' });
     }
 
     // Verify if user already exists in User table
-    const { data: existing } = await supabase
+    const { data: existing, error: existingError } = await supabase
       .from('User')
       .select('id')
       .eq('email', email)
-      .single();
+      .maybeSingle();
+
+    if (existingError) {
+      console.error('Send OTP Supabase lookup error:', existingError);
+      return res.status(503).json({ error: getDbErrorMessage(existingError) });
+    }
 
     if (existing) {
       return res.status(400).json({ error: 'An account is already registered with this email address' });
@@ -291,7 +331,7 @@ export const sendOtp = async (req: Request, res: Response) => {
     const expires = Date.now() + 10 * 60 * 1000; // 10 minutes from now
 
     // Store in our temporary map
-    otpStore.set(email.toLowerCase(), { otp, expires });
+    otpStore.set(email, { otp, expires });
 
     // Send the email containing the OTP code
     const emailHtml = `
@@ -311,7 +351,15 @@ export const sendOtp = async (req: Request, res: Response) => {
 
     const emailSent = await sendMail(email, "Verify Your FlowCapital Account Registration", emailHtml);
     if (!emailSent) {
-      return res.status(500).json({ error: 'Failed to dispatch verification email. Please try again.' });
+      if (process.env.NODE_ENV === 'production') {
+        otpStore.delete(email);
+        return res.status(502).json({ error: 'Failed to dispatch verification email. Please verify SMTP credentials.' });
+      }
+      return res.status(200).json({
+        success: true,
+        message: 'OTP generated (SMTP unavailable in development; returned for local testing)',
+        debugOtp: otp
+      });
     }
 
     res.status(200).json({ success: true, message: 'OTP verification code dispatched successfully' });

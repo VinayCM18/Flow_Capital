@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 
@@ -7,7 +7,16 @@ const JWT_SECRET = process.env.JWT_SECRET || 'super-secret-jwt-key';
 
 export async function POST(req: Request) {
   try {
-    const { email, password } = await req.json();
+    if (!isSupabaseConfigured) {
+      return NextResponse.json(
+        { error: 'Database is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY in .env.local.' },
+        { status: 503 }
+      );
+    }
+
+    const body = await req.json();
+    const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = typeof body?.password === 'string' ? body.password : '';
 
     if (!email || !password) {
       return NextResponse.json({ error: 'Email and password are required' }, { status: 400 });
@@ -19,7 +28,15 @@ export async function POST(req: Request) {
       .eq('email', email)
       .maybeSingle();
 
-    if (error || !user) {
+    if (error) {
+      console.error('Login database error:', error);
+      return NextResponse.json(
+        { error: 'Database service is unreachable. Verify SUPABASE_URL and ensure your Supabase project is active.' },
+        { status: 503 }
+      );
+    }
+
+    if (!user) {
       return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
     }
 

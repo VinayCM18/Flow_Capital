@@ -14,7 +14,9 @@ function RegisterContent() {
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
 
-  const [role, setRole] = useState(searchParams.get("role") || "SME");
+  const rawRole = (searchParams.get("role") || "SME").toUpperCase();
+  const initialRole = ["SME", "ENTERPRISE", "INVESTOR"].includes(rawRole) ? rawRole : "SME";
+  const [role, setRole] = useState(initialRole);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
