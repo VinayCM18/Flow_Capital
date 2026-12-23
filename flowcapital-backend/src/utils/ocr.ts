@@ -1,6 +1,11 @@
 import Tesseract from 'tesseract.js';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const pdfParse = require('pdf-parse') as (buffer: Buffer) => Promise<{ text: string; numpages: number }>;
+const { PDFParse } = require('pdf-parse') as {
+  PDFParse: new (options: { data: Buffer }) => {
+    getText: () => Promise<{ text: string }>;
+    destroy: () => Promise<void>;
+  };
+};
 
 
 /**
@@ -116,18 +121,25 @@ export function extractDateFromText(text: string): string | null {
  * Extract text from a PDF buffer and find the amount and GST
  */
 export async function extractDataFromPDF(buffer: Buffer): Promise<{ amount: number | null, gstNumber: string | null, buyer: string | null, date: string | null }> {
+  let parser: { getText: () => Promise<{ text: string }>; destroy: () => Promise<void> } | null = null;
   try {
-    const data = await pdfParse(buffer);
-    console.log('[PDF] Extracted text:', data.text.substring(0, 300));
+    parser = new PDFParse({ data: buffer });
+    const data = await parser.getText();
+    const text = data?.text || '';
+    console.log('[PDF] Extracted text:', text.substring(0, 300));
     return {
-      amount: extractAmountFromText(data.text),
-      gstNumber: extractGSTINFromText(data.text),
-      buyer: extractBuyerFromText(data.text),
-      date: extractDateFromText(data.text)
+      amount: extractAmountFromText(text),
+      gstNumber: extractGSTINFromText(text),
+      buyer: extractBuyerFromText(text),
+      date: extractDateFromText(text)
     };
   } catch (error) {
     console.error('[PDF] Extraction failed:', error);
     return { amount: null, gstNumber: null, buyer: null, date: null };
+  } finally {
+    if (parser) {
+      await parser.destroy().catch(() => {});
+    }
   }
 }
 
@@ -136,7 +148,7 @@ export async function extractDataFromPDF(buffer: Buffer): Promise<{ amount: numb
  */
 export async function extractInvoiceData(buffer: Buffer, mimetype: string, filename: string = ''): Promise<{ amount: number | null, gstNumber: string | null, buyer: string | null, date: string | null }> {
   const isPDF = mimetype === 'application/pdf' || filename.toLowerCase().endsWith('.pdf');
-  const isImage = mimetype.startsWith('image/') || filename.toLowerCase().match(/\.(jpe?g|png)$/);
+  const isImage = mimetype.startsWith('image/') || /\.(jpe?g|png|webp)$/i.test(filename);
 
   if (isPDF) {
     return extractDataFromPDF(buffer);

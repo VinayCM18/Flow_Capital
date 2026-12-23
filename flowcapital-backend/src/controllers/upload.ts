@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import multer from 'multer';
 import { Request, Response } from 'express';
 import { extractInvoiceData } from '../utils/ocr';
@@ -94,20 +95,19 @@ export const uploadAndCreateInvoice = async (req: AuthRequest, res: Response) =>
       return res.status(400).json({ error: 'Due date cannot be in the past. Please enter a future date.' });
     }
 
-    // Try OCR first; fall back to manually entered amount
+    // Prefer user-confirmed manualAmount when provided; otherwise fall back to OCR
     let amount: number;
-    let amountSource: string;
+    const parsedManual = manualAmount !== undefined && manualAmount !== '' ? parseFloat(manualAmount) : NaN;
 
-    const { amount: detectedAmount } = await extractInvoiceData(buffer, mimetype, originalname);
-
-    if (detectedAmount && detectedAmount > 0) {
-      amount = detectedAmount;
-      amountSource = 'ocr';
-    } else if (manualAmount && parseFloat(manualAmount) > 0) {
-      amount = parseFloat(manualAmount);
-      amountSource = 'manual';
+    if (!isNaN(parsedManual) && parsedManual > 0) {
+      amount = parsedManual;
     } else {
-      return res.status(400).json({ error: 'Could not detect invoice amount. Please enter it manually.' });
+      const { amount: detectedAmount } = await extractInvoiceData(buffer, mimetype, originalname);
+      if (detectedAmount && detectedAmount > 0) {
+        amount = detectedAmount;
+      } else {
+        return res.status(400).json({ error: 'Could not detect invoice amount. Please enter it manually.' });
+      }
     }
 
     // token_count = amount / 1000
