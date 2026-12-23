@@ -2,46 +2,44 @@ import Link from "next/link";
 
 export function Footer() {
   return (
-    <footer className="border-t border-border bg-background">
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
+    <footer className="border-t border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <div className="container mx-auto px-4 py-12 md:py-16">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-          <div className="col-span-2 space-y-3">
-            <Link href="/" className="inline-flex items-center gap-2.5 text-foreground">
-              <img
-                src="/logo.png"
-                alt="FlowCapital"
-                className="h-7 w-7 rounded-md object-cover border border-border"
-              />
-              <span className="text-[15px] font-semibold tracking-tight">
+          <div className="col-span-2">
+            <Link href="/" className="flex items-center gap-2 mb-4">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-teal-400 flex items-center justify-center">
+                <span className="text-white font-bold text-xl">F</span>
+              </div>
+              <span className="font-bold text-xl tracking-tight">
                 FlowCapital
               </span>
             </Link>
-            <p className="text-sm text-muted-foreground max-w-sm leading-relaxed">
-              Structured invoice financing and supply chain liquidity for SMEs, enterprise buyers, and capital providers.
+            <p className="text-muted-foreground text-sm max-w-sm">
+              Autonomous Supply Chain Liquidity Protocol powered by AI and Blockchain. Unlock instant financing for your invoices.
             </p>
           </div>
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground mb-3">Platform</h3>
-            <ul className="space-y-2.5 text-sm text-muted-foreground">
-              <li><Link href="/auth/register?role=SME" className="hover:text-foreground transition-colors">SME Financing</Link></li>
-              <li><Link href="/auth/register?role=ENTERPRISE" className="hover:text-foreground transition-colors">Enterprise Buyers</Link></li>
-              <li><Link href="/auth/register?role=INVESTOR" className="hover:text-foreground transition-colors">Investor Marketplace</Link></li>
-              <li><Link href="/transparency" className="hover:text-foreground transition-colors">Transparency Ledger</Link></li>
+            <h3 className="font-semibold mb-4">Product</h3>
+            <ul className="space-y-2 text-sm text-muted-foreground">
+              <li><Link href="/dashboard/sme" className="hover:text-foreground">SME Financing</Link></li>
+              <li><Link href="/dashboard/investor" className="hover:text-foreground">For Investors</Link></li>
+              <li><Link href="/transparency" className="hover:text-foreground">Transparency</Link></li>
             </ul>
           </div>
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground mb-3">Company</h3>
-            <ul className="space-y-2.5 text-sm text-muted-foreground">
-              <li><Link href="/about" className="hover:text-foreground transition-colors">About</Link></li>
-              <li><Link href="/contact" className="hover:text-foreground transition-colors">Contact</Link></li>
-              <li><Link href="/terms" className="hover:text-foreground transition-colors">Terms of Service</Link></li>
-              <li><Link href="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</Link></li>
+            <h3 className="font-semibold mb-4">Company</h3>
+            <ul className="space-y-2 text-sm text-muted-foreground">
+              <li><Link href="/about" className="hover:text-foreground">About us</Link></li>
+              <li><Link href="/contact" className="hover:text-foreground">Contact</Link></li>
             </ul>
           </div>
         </div>
-        <div className="mt-10 pt-6 border-t border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-muted-foreground">
+        <div className="mt-12 pt-8 border-t border-border/40 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
           <p>© {new Date().getFullYear()} FlowCapital. All rights reserved.</p>
-          <p>Trade receivables financing platform</p>
+          <div className="flex gap-4">
+            <Link href="/terms" className="hover:text-foreground">Terms</Link>
+            <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
+          </div>
         </div>
       </div>
     </footer>
