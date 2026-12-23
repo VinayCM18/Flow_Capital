@@ -130,11 +130,16 @@ export default function UploadInvoice() {
         } else {
           if (data.gstNumber) setSmeGstNumber(data.gstNumber);
           setScanState("failed");
-          setScanMessage("Could not auto-detect amount — please enter manually.");
+          setScanMessage(data.message || "Could not auto-detect amount — please enter manually.");
         }
       } else {
+        let errMsg = "Scan failed — please enter amount manually.";
+        try {
+          const errData = await res.json();
+          if (errData?.error) errMsg = errData.error;
+        } catch {}
         setScanState("failed");
-        setScanMessage("Scan failed — please enter amount manually.");
+        setScanMessage(errMsg);
       }
     } catch {
       clearInterval(progressInterval);
@@ -200,11 +205,23 @@ export default function UploadInvoice() {
         });
         setSubmitted(true);
       } else {
-        const err = await res.json();
-        setSubmitError(err.error || "Failed to submit invoice. Please try again.");
+        let errMsg = `Upload failed (HTTP ${res.status}). Please try again.`;
+        try {
+          const rawText = await res.text();
+          if (rawText) {
+            const parsed = JSON.parse(rawText);
+            errMsg = parsed?.error || errMsg;
+          }
+        } catch {
+          if (res.status === 413) {
+            errMsg = "File is too large for serverless upload. Please keep PDFs under 4 MB.";
+          }
+        }
+        setSubmitError(errMsg);
       }
-    } catch {
-      setSubmitError("Server connection failed. Is the backend running?");
+    } catch (err) {
+      console.error("Upload submit error:", err);
+      setSubmitError("Upload request failed. Please check your connection and try again.");
     } finally {
       setSubmitting(false);
     }

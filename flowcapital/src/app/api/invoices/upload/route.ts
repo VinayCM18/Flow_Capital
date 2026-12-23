@@ -3,6 +3,9 @@ import { randomUUID } from 'crypto';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { verifyAuthHeader, evaluateGstRisk } from '@/lib/auth';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 
 export async function POST(req: Request) {
