@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
+import { extractAmountFromText, extractGSTINFromText } from "@/lib/invoice-parser";
 
 type ScanState = "idle" | "scanning" | "done" | "failed";
 
@@ -127,6 +128,49 @@ export default function UploadInvoice() {
           if (data.gstNumber) setSmeGstNumber(data.gstNumber);
           setScanState("done");
           setScanMessage(data.message);
+        } else if (data.requiresClientOcr && selectedFile.type.startsWith("image/")) {
+          // Run Tesseract.js OCR directly in the browser (works on Vercel without Express backend)
+          setScanState("scanning");
+          setScanProgress(15);
+          setScanMessage("Running OCR in browser to read invoice image...");
+          try {
+            const { createWorker } = await import("tesseract.js");
+            const worker = await createWorker("eng", 1, {
+              logger: (m) => {
+                if (m.status === "recognizing text" && typeof m.progress === "number") {
+                  setScanProgress(Math.min(95, 25 + Math.round(m.progress * 70)));
+                }
+              },
+            });
+            try {
+              const { data: ocrResult } = await worker.recognize(selectedFile);
+              const ocrText = ocrResult?.text || "";
+              const ocrAmount = extractAmountFromText(ocrText);
+              const ocrGst = extractGSTINFromText(ocrText);
+
+              if (ocrGst) setSmeGstNumber(ocrGst);
+              setScanProgress(100);
+
+              if (ocrAmount && ocrAmount >= 1000) {
+                const tokens = ocrAmount / 1000;
+                setDetectedAmount(ocrAmount);
+                setProjectedTokens(tokens);
+                setAmount(ocrAmount.toString());
+                setScanState("done");
+                setScanMessage(`Detected amount ₹${ocrAmount.toLocaleString()} → ${tokens} tokens at ₹1,000 each`);
+              } else {
+                setScanState("failed");
+                setScanMessage("Could not clearly read amount from this image — please enter it manually.");
+              }
+            } finally {
+              await worker.terminate();
+            }
+          } catch (ocrErr) {
+            console.error("Browser OCR error:", ocrErr);
+            setScanProgress(100);
+            setScanState("failed");
+            setScanMessage("Could not auto-detect amount — please enter it manually.");
+          }
         } else {
           if (data.gstNumber) setSmeGstNumber(data.gstNumber);
           setScanState("failed");

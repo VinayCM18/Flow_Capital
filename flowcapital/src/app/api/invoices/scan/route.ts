@@ -244,9 +244,10 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           success: false,
+          requiresClientOcr: !isPdf,
           message: isPdf
             ? 'Could not auto-detect amount from this PDF (it may be scanned as an image) — please enter it manually.'
-            : 'Image OCR requires the Express backend — please enter the amount manually or upload a text-based PDF.',
+            : 'Running browser OCR to scan image...',
           detectedAmount: null,
           buyer: null,
           date: null,
