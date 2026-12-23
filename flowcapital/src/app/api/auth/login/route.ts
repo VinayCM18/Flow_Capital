@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   try {
     if (!isSupabaseConfigured) {
       return NextResponse.json(
-        { error: 'Database is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY in .env.local.' },
+        { error: 'Database is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY in your environment variables.' },
         { status: 503 }
       );
     }

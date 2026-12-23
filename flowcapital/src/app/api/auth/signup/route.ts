@@ -1,14 +1,46 @@
 import { NextResponse } from 'next/server';
-import { randomUUID } from 'crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'crypto';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'super-secret-jwt-key';
+const OTP_COOKIE_NAME = 'fc_otp_token';
 const ALLOWED_ROLES = new Set(['SME', 'INVESTOR', 'ENTERPRISE']);
 const globalOtpStore: Map<string, { otp: string; expires: number }> =
   (globalThis as any).otpStore || new Map<string, { otp: string; expires: number }>();
 (globalThis as any).otpStore = globalOtpStore;
+
+function getCookieValue(cookieHeader: string | null, name: string): string | null {
+  if (!cookieHeader) return null;
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    if (key === name) {
+      return decodeURIComponent(part.slice(idx + 1).trim());
+    }
+  }
+  return null;
+}
+
+function verifyOtpCookie(token: string, email: string, otp: string): 'valid' | 'expired' | 'invalid' {
+  const parts = token.split('.');
+  if (parts.length !== 2) return 'invalid';
+  const expires = Number(parts[0]);
+  const sigHex = parts[1];
+  if (!Number.isFinite(expires) || !/^[a-f0-9]{64}$/i.test(sigHex)) return 'invalid';
+  if (Date.now() > expires) return 'expired';
+
+  const expectedHex = createHmac('sha256', JWT_SECRET)
+    .update(`${email}:${otp}:${expires}`)
+    .digest('hex');
+
+  const actual = Buffer.from(sigHex, 'hex');
+  const expected = Buffer.from(expectedHex, 'hex');
+  if (actual.length !== expected.length) return 'invalid';
+  return timingSafeEqual(actual, expected) ? 'valid' : 'invalid';
+}
 
 function getDbErrorInfo(err: any): { message: string; status: number } {
   const details = `${err?.message || ''} ${err?.details || ''}`;
@@ -25,7 +57,7 @@ export async function POST(req: Request) {
   try {
     if (!isSupabaseConfigured) {
       return NextResponse.json(
-        { error: 'Database is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY in .env.local.' },
+        { error: 'Database is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY in your environment variables.' },
         { status: 503 }
       );
     }
@@ -53,19 +85,32 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'A valid 6-digit verification OTP code is required' }, { status: 400 });
     }
 
-    // Verify OTP from store
-    const stored = globalOtpStore.get(email);
-    if (!stored) {
-      return NextResponse.json({ error: 'Verification code expired or not found. Please request a new OTP.' }, { status: 400 });
-    }
-    if (Date.now() > stored.expires) {
+    // Verify OTP via stateless HMAC cookie first (works across Vercel serverless instances),
+    // falling back to in-memory store for non-cookie API clients.
+    const otpCookie = getCookieValue(req.headers.get('cookie'), OTP_COOKIE_NAME);
+    if (otpCookie) {
+      const check = verifyOtpCookie(otpCookie, email, otp);
+      if (check === 'expired') {
+        return NextResponse.json({ error: 'Verification code has expired. Please request a new OTP.' }, { status: 400 });
+      }
+      if (check !== 'valid') {
+        return NextResponse.json({ error: 'Invalid verification OTP code' }, { status: 400 });
+      }
       globalOtpStore.delete(email);
-      return NextResponse.json({ error: 'Verification code has expired. Please request a new OTP.' }, { status: 400 });
+    } else {
+      const stored = globalOtpStore.get(email);
+      if (!stored) {
+        return NextResponse.json({ error: 'Verification code expired or not found. Please request a new OTP.' }, { status: 400 });
+      }
+      if (Date.now() > stored.expires) {
+        globalOtpStore.delete(email);
+        return NextResponse.json({ error: 'Verification code has expired. Please request a new OTP.' }, { status: 400 });
+      }
+      if (stored.otp !== otp) {
+        return NextResponse.json({ error: 'Invalid verification OTP code' }, { status: 400 });
+      }
+      globalOtpStore.delete(email);
     }
-    if (stored.otp !== otp) {
-      return NextResponse.json({ error: 'Invalid verification OTP code' }, { status: 400 });
-    }
-    globalOtpStore.delete(email);
 
     // Check if existing user
     const { data: existing, error: existingError } = await supabase
@@ -123,10 +168,12 @@ export async function POST(req: Request) {
 
     const token = jwt.sign({ userId: user.id, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       token,
       user: { id: user.id, email: user.email, role: user.role, name: user.name }
     }, { status: 201 });
+    res.cookies.set(OTP_COOKIE_NAME, '', { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 0 });
+    return res;
   } catch (error: any) {
     console.error('Signup route error:', error);
     return NextResponse.json({ error: error.message || 'Internal server error' }, { status: 500 });

@@ -1,11 +1,22 @@
 import { NextResponse } from 'next/server';
+import { createHmac } from 'crypto';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import nodemailer from 'nodemailer';
 
-// Memory store for OTPs in serverless execution
+const JWT_SECRET = process.env.JWT_SECRET || 'super-secret-jwt-key';
+const OTP_COOKIE_NAME = 'fc_otp_token';
+
+// Memory store fallback for local / non-cookie API clients
 const globalOtpStore: Map<string, { otp: string; expires: number }> =
   (globalThis as any).otpStore || new Map<string, { otp: string; expires: number }>();
 (globalThis as any).otpStore = globalOtpStore;
+
+function signOtpToken(email: string, otp: string, expires: number): string {
+  const sig = createHmac('sha256', JWT_SECRET)
+    .update(`${email}:${otp}:${expires}`)
+    .digest('hex');
+  return `${expires}.${sig}`;
+}
 
 function getDbErrorMessage(err: any): string {
   const details = `${err?.message || ''} ${err?.details || ''}`;
@@ -19,7 +30,7 @@ export async function POST(req: Request) {
   try {
     if (!isSupabaseConfigured) {
       return NextResponse.json(
-        { error: 'Database is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY in .env.local.' },
+        { error: 'Database is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY in your environment variables.' },
         { status: 503 }
       );
     }
@@ -51,6 +62,7 @@ export async function POST(req: Request) {
     const expires = Date.now() + 10 * 60 * 1000; // 10 minutes
 
     globalOtpStore.set(email, { otp, expires });
+    const otpToken = signOtpToken(email, otp, expires);
 
     let emailSent = false;
     const mailUser = process.env.EMAIL_USER || process.env.SMTP_USER;
@@ -76,7 +88,7 @@ export async function POST(req: Request) {
           to: email,
           subject: 'Verify Your FlowCapital Account Registration',
           html: `
-            <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto; padding: 25px; border: 1px solid #e2e8f0; border-radius: 16px; background: #ffffff;">
+            <div style="font-family: sans-serif; max-w: 500px; margin: 0 auto; padding: 25px; border: 1px solid #e2e8f0; border-radius: 16px; background: #ffffff;">
               <h2 style="color: #0284c7; text-align: center;">FlowCapital Protocol</h2>
               <p style="color: #334155; font-size: 14px;">Thank you for starting your registration with FlowCapital.</p>
               <p style="color: #334155; font-size: 14px;">Your 6-digit authorization verification code is:</p>
@@ -96,22 +108,38 @@ export async function POST(req: Request) {
       if (process.env.NODE_ENV === 'production') {
         globalOtpStore.delete(email);
         return NextResponse.json(
-          { error: 'Failed to dispatch verification email. Please verify SMTP credentials.' },
+          { error: 'Failed to dispatch verification email. Please verify SMTP credentials (EMAIL_USER / EMAIL_PASS).' },
           { status: 502 }
         );
       }
 
-      return NextResponse.json({
+      const devRes = NextResponse.json({
         success: true,
         message: 'OTP generated (SMTP unavailable in development; auto-filled for local testing)',
         debugOtp: otp
       }, { status: 200 });
+      devRes.cookies.set(OTP_COOKIE_NAME, otpToken, {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: false,
+        path: '/',
+        maxAge: 600,
+      });
+      return devRes;
     }
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       success: true,
       message: 'OTP verification code dispatched successfully'
     }, { status: 200 });
+    res.cookies.set(OTP_COOKIE_NAME, otpToken, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      path: '/',
+      maxAge: 600,
+    });
+    return res;
   } catch (error: any) {
     console.error('Send OTP route error:', error);
     return NextResponse.json({ error: error.message || 'Server error dispatching OTP code' }, { status: 500 });
