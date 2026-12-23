@@ -3,25 +3,33 @@ import { ThemeToggle } from "@/components/theme-toggle";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen flex flex-col bg-background relative selection:bg-blue-500/30 overflow-hidden">
-      <div className="absolute -top-[20%] -left-[10%] w-[50%] h-[50%] rounded-full bg-blue-500/10 blur-[100px] pointer-events-none" />
-      <div className="absolute bottom-[0%] right-[-10%] w-[40%] h-[40%] rounded-full bg-teal-500/10 blur-[100px] pointer-events-none" />
-      
-      <header className="p-6 md:px-12 relative z-10 flex justify-between items-center">
-        <Link href="/" className="flex items-center gap-2 transition-transform hover:scale-105">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-teal-400 flex items-center justify-center">
-            <span className="text-white font-bold text-xl">F</span>
-          </div>
-          <span className="font-bold text-xl tracking-tight hidden sm:block">FlowCapital</span>
-        </Link>
-        <ThemeToggle />
+    <div className="min-h-screen flex flex-col bg-muted/30">
+      <header className="border-b border-border bg-background/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <Link href="/" className="flex items-center gap-2.5 text-foreground">
+            <img
+              src="/logo.png"
+              alt="FlowCapital"
+              className="h-7 w-7 rounded-md object-cover border border-border"
+            />
+            <span className="text-[15px] font-semibold tracking-tight">FlowCapital</span>
+          </Link>
+          <ThemeToggle />
+        </div>
       </header>
-      
-      <main className="flex-1 flex items-center justify-center p-4 relative z-10">
-        <div className="w-full max-w-[400px]">
+
+      <main className="flex-1 flex items-center justify-center px-4 py-12">
+        <div className="w-full max-w-[440px]">
           {children}
         </div>
       </main>
+
+      <footer className="py-6 text-center text-xs text-muted-foreground border-t border-border/60 bg-background">
+        <span>FlowCapital · Encrypted authentication · </span>
+        <Link href="/terms" className="hover:text-foreground underline-offset-4 hover:underline">Terms</Link>
+        <span> · </span>
+        <Link href="/privacy" className="hover:text-foreground underline-offset-4 hover:underline">Privacy</Link>
+      </footer>
     </div>
   );
 }

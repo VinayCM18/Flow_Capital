@@ -1,58 +1,65 @@
 "use client";
+
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "./theme-toggle";
-import { motion } from "framer-motion";
 
 export function Navbar() {
   return (
-    <motion.header 
-      initial={{ y: -20, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      className="fixed top-5 left-1/2 -translate-x-1/2 w-[92%] max-w-5xl z-50 rounded-full border border-white/15 bg-[#030712]/50 backdrop-blur-xl px-6 py-2 shadow-2xl"
-    >
-      <div className="flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2.5">
-          <img 
-            src="/logo.png" 
-            alt="FlowCapital Logo" 
-            className="w-8 h-8 rounded-lg object-cover shadow-lg shadow-blue-500/20 border border-white/10"
+    <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur-sm">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <Link href="/" className="flex items-center gap-2.5 text-foreground">
+          <img
+            src="/logo.png"
+            alt="FlowCapital"
+            className="h-7 w-7 rounded-md object-cover border border-border"
           />
-          <span className="font-extrabold text-lg tracking-tight text-white hidden sm:block">
+          <span className="text-[15px] font-semibold tracking-tight">
             FlowCapital
           </span>
         </Link>
-        
-        <nav className="hidden md:flex items-center gap-8">
-          <Link href="#features" className="text-xs font-semibold uppercase tracking-wider text-slate-300 hover:text-white transition-colors">Features</Link>
-          <Link href="#how-it-works" className="text-xs font-semibold uppercase tracking-wider text-slate-300 hover:text-white transition-colors">How it Works</Link>
-          <Link 
-            href="/?guide=true" 
+
+        <nav className="hidden md:flex items-center gap-7">
+          <Link href="/#features" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+            Capabilities
+          </Link>
+          <Link href="/#calculator" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+            Calculator
+          </Link>
+          <Link href="/#how-it-works" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+            How it works
+          </Link>
+          <Link
+            href="/?guide=true"
             onClick={(e) => {
               if (typeof window !== "undefined" && window.location.pathname === "/") {
                 e.preventDefault();
                 window.dispatchEvent(new CustomEvent("open-user-guide"));
               }
-            }} 
-            className="text-xs font-semibold uppercase tracking-wider text-slate-300 hover:text-white transition-colors"
+            }}
+            className="text-sm text-muted-foreground hover:text-foreground transition-colors"
           >
-            User Guide
+            Guide
           </Link>
-          <Link href="/transparency" className="text-xs font-semibold uppercase tracking-wider text-slate-300 hover:text-white transition-colors">Transparency</Link>
+          <Link href="/transparency" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+            Transparency
+          </Link>
         </nav>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2.5">
           <ThemeToggle />
-          <Link href="/login" className="hidden sm:block text-xs font-semibold uppercase tracking-wider text-slate-300 hover:text-white transition-colors mr-2">
-            Log in
+          <Link href="/auth/login" className="hidden sm:inline-flex">
+            <Button variant="ghost" size="sm" className="h-9 px-3.5 text-sm font-medium">
+              Sign in
+            </Button>
           </Link>
-          <Link href="/register">
-            <Button className="bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold uppercase tracking-wider rounded-full px-5 h-9 shadow-lg shadow-sky-500/20">
-              Join Protocol
+          <Link href="/auth/register">
+            <Button size="sm" className="h-9 px-4 text-sm font-medium">
+              Create account
             </Button>
           </Link>
         </div>
       </div>
-    </motion.header>
+    </header>
   );
 }

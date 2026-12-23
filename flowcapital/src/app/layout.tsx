@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "FlowCapital | Autonomous Supply Chain Liquidity",
-  description: "AI + Blockchain powered financing marketplace for instant liquidity.",
+  title: "FlowCapital | Invoice Financing & Supply Chain Liquidity",
+  description: "Institutional invoice financing platform connecting SMEs, enterprises, and capital providers for predictable working capital.",
 };
 
 export default function RootLayout({
@@ -25,10 +25,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} antialiased h-full`}>
-      <body className="min-h-full flex flex-col transition-colors duration-300">
+      <body className="min-h-full flex flex-col bg-background text-foreground">
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
+          defaultTheme="light"
           enableSystem
           disableTransitionOnChange
         >
