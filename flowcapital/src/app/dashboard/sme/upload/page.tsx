@@ -159,6 +159,7 @@ export default function UploadInvoice() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     e.preventDefault();
     if (e.target.files?.[0]) handleFileSelect(e.target.files[0]);
+    e.target.value = "";
   };
 
   // ── Submit ─────────────────────────────────────────────────────────────────
@@ -342,16 +343,47 @@ export default function UploadInvoice() {
                 type="file"
                 className="hidden"
                 onChange={handleFileChange}
-                accept=".pdf,.png,.jpg,.jpeg,.webp"
+                accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+              />
+              <input
+                id="pdf-upload"
+                type="file"
+                className="hidden"
+                onChange={handleFileChange}
+                accept="application/pdf,.pdf"
               />
               {!file ? (
                 <>
                   <div className="w-16 h-16 bg-secondary text-muted-foreground rounded-full flex items-center justify-center mb-4">
                     <UploadCloud className="w-8 h-8" />
                   </div>
-                  <h3 className="font-semibold text-lg mb-1">Drag and drop your invoice</h3>
-                  <p className="text-sm text-muted-foreground mb-4">PDF, JPG, PNG, WebP — up to 10 MB</p>
-                  <Button type="button" variant="secondary" size="sm">Select File</Button>
+                  <h3 className="font-semibold text-lg mb-1">Drag and drop your invoice PDF or image</h3>
+                  <p className="text-sm text-muted-foreground mb-4">PDF (recommended), JPG, PNG, WebP — up to 10 MB</p>
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="bg-blue-600 hover:bg-blue-700 text-white"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        document.getElementById("pdf-upload")?.click();
+                      }}
+                    >
+                      <File className="w-4 h-4 mr-1.5" />
+                      Upload PDF
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        document.getElementById("file-upload")?.click();
+                      }}
+                    >
+                      Select Image / File
+                    </Button>
+                  </div>
                 </>
               ) : (
                 <div className="flex flex-col items-center w-full">
@@ -360,6 +392,9 @@ export default function UploadInvoice() {
                   </div>
                   <div className="flex items-center gap-2 mb-1">
                     <h3 className="font-semibold">{file.name}</h3>
+                    <Badge variant="outline" className="text-[10px] uppercase">
+                      {file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf") ? "PDF" : "Image"}
+                    </Badge>
                     <button
                       type="button"
                       onClick={(e) => {
